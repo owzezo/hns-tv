@@ -1,0 +1,2 @@
+<!DOCTYPE html><title>anim</title><body style="margin:0;background:#000"><div id="b" style="position:absolute;width:80px;height:80px;background:#fd4"></div><script>
+let n=0,x=0;(function f(){n++;x=(x+4)%700;b.style.left=x+"px";requestAnimationFrame(f)})();setInterval(()=>{document.title="page "+n+"fps gpu "+(()=>{try{const g=document.createElement("canvas").getContext("webgl");return g?g.getParameter(g.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL):"none"}catch(e){return "err"}})();n=0},1000)</script>
