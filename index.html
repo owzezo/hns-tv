@@ -30,14 +30,16 @@ function apply() {
 	if (!ready) return;
 	const s = read();
 	player.setVolume(s.vol);
-	if (s.vol === 0) player.mute(); else player.unMute();
+	if (s.vol === 0 || test.has("mute")) player.mute(); else player.unMute();
 	if (s.v === current) return;
 	current = s.v;
 	if (s.v) player.loadVideoById(s.v, s.t); else player.stopVideo();
 }
 
 // Browsers only allow sound after a click, so the game clicks once when the title says "click"
-let apiReady = false, clicked = false;
+// For testing: ?auto=1 skips waiting for the click, ?mute=1 starts without sound
+const test = new URLSearchParams(location.search);
+let apiReady = false, clicked = test.has("auto");
 function onYouTubeIframeAPIReady() { apiReady = true; document.title = "click"; start(); }
 addEventListener("mousedown", () => { clicked = true; start(); });
 
@@ -46,7 +48,7 @@ function start() {
 	document.title = "starting";
 	player = new YT.Player("player", {
 		width: "100%", height: "100%",
-		playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 },
+		playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: test.has("mute") ? 1 : 0 },
 		events: {
 			onReady() { ready = true; apply(); },
 			onError(e) { document.title = "error " + e.data; },
@@ -57,7 +59,7 @@ function start() {
 addEventListener("hashchange", apply);
 setInterval(() => {
 	if (!ready || !player.getPlayerState || document.title.startsWith("error")) return;
-	document.title = `state ${player.getPlayerState()} time ${player.getCurrentTime().toFixed(1)} length ${Math.round(player.getDuration())} vol ${player.isMuted() ? 0 : player.getVolume()}`;
+	document.title = `state ${player.getPlayerState()} time ${player.getCurrentTime().toFixed(1)} length ${Math.round(player.getDuration())} vol ${player.isMuted() ? 0 : player.getVolume()} loaded ${player.getVideoLoadedFraction().toFixed(3)}`;
 }, 500);
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
