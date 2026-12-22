@@ -7,24 +7,27 @@
 <title>loading</title>
 <style>
 html, body, #player { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; border: 0; }
-#tick { position: fixed; left: 0; top: 0; width: 2px; height: 2px; background: #000; display: none; }
 </style>
 </head>
 <body>
 <div id="player"></div>
-<div id="tick"></div>
 <script>
-// The game sets everything through the link: #v=<video id>&t=<start in seconds>&vol=<0-100>
-// and reads back how it's going from the page title
-let player, ready = false, current = "";
+// The game sets everything through the link: #v=<video id>&t=<start in seconds>&vol=<0-100>&n=<count>&seek=<seconds>
+// A new n means "jump to seek", that keeps everyone at the same moment.
+// It reads back how it's going from the page title.
+let player, ready = false, current = "", jumps = "0";
+let apiReady = false, clicked = false;
 
 function read() {
 	const q = new URLSearchParams(location.hash.slice(1));
+	const number = (name, fallback) => Math.max(0, parseInt(q.get(name) ?? fallback) || 0);
 	const v = q.get("v") || "";
 	return {
 		v: /^[\w-]{11}$/.test(v) ? v : "",
-		t: Math.max(0, parseInt(q.get("t")) || 0),
-		vol: Math.min(100, Math.max(0, parseInt(q.get("vol") ?? "100") || 0)),
+		t: number("t", 0),
+		vol: Math.min(100, number("vol", 100)),
+		n: q.get("n") || "0",
+		seek: number("seek", 0),
 	};
 }
 
@@ -32,16 +35,20 @@ function apply() {
 	if (!ready) return;
 	const s = read();
 	player.setVolume(s.vol);
-	if (s.vol === 0 || test.has("mute")) player.mute(); else player.unMute();
-	if (s.v === current) return;
-	current = s.v;
-	if (s.v) player.loadVideoById(s.v, s.t); else player.stopVideo();
+	if (s.vol === 0) player.mute(); else player.unMute();
+
+	if (s.v !== current) {
+		current = s.v;
+		jumps = s.n;
+		document.title = "loading";
+		if (s.v) player.loadVideoById(s.v, s.t); else player.stopVideo();
+	} else if (s.n !== jumps) {
+		jumps = s.n;
+		player.seekTo(s.seek, true);
+	}
 }
 
-// Browsers only allow sound after a click, so the game clicks once when the title says "click"
-// For testing: ?auto=1 skips waiting for the click, ?mute=1 starts without sound
-const test = new URLSearchParams(location.search);
-let apiReady = false, clicked = test.has("auto");
+// Browsers only allow sound after a click, so the game clicks while the title says "click"
 function onYouTubeIframeAPIReady() { apiReady = true; document.title = "click"; start(); }
 addEventListener("mousedown", () => { clicked = true; start(); });
 
@@ -50,25 +57,19 @@ function start() {
 	document.title = "starting";
 	player = new YT.Player("player", {
 		width: "100%", height: "100%",
-		playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, mute: test.has("mute") ? 1 : 0 },
+		playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 },
 		events: {
 			onReady() { ready = true; apply(); },
-			onError(e) { document.title = "error " + e.data; },
+			onError(e) { document.title = `error ${e.data} id ${current}`; },
 		},
 	});
 }
 
-// ?tick=1 keeps something tiny changing so the game's browser has to send every frame
-let drawn = 0, rate = 0;
-const tick = document.getElementById("tick");
-if (test.has("tick")) tick.style.display = "block";
-(function frame() { drawn++; if (test.has("tick")) tick.style.background = drawn % 2 ? "#010101" : "#000"; requestAnimationFrame(frame); })();
-setInterval(() => { rate = drawn; drawn = 0; }, 1000);
-
 addEventListener("hashchange", apply);
 setInterval(() => {
 	if (!ready || !player.getPlayerState || document.title.startsWith("error")) return;
-	document.title = `state ${player.getPlayerState()} time ${player.getCurrentTime().toFixed(1)} length ${Math.round(player.getDuration())} vol ${player.isMuted() ? 0 : player.getVolume()} loaded ${player.getVideoLoadedFraction().toFixed(3)} page ${rate}fps`;
+	const id = player.getVideoData()?.video_id || "none";
+	document.title = `state ${player.getPlayerState()} time ${player.getCurrentTime().toFixed(1)} length ${Math.round(player.getDuration())} id ${id}`;
 }, 500);
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>

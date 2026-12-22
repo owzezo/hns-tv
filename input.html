@@ -1,4 +1,0 @@
-<!DOCTYPE html><title>none</title><body style="margin:0;height:100vh;background:#123"><script>
-const n={};for(const e of["mousemove","mousedown","mouseup","click","pointerdown","keydown","keypress","wheel","focus"])addEventListener(e,()=>{n[e]=(n[e]||0)+1;show()},true);
-function show(){document.title=Object.entries(n).map(([k,v])=>k+v).join(" ")+" active="+(navigator.userActivation?.hasBeenActive)+" vis="+document.visibilityState+" foc="+document.hasFocus()}
-setInterval(show,300)</script>
