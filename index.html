@@ -36,7 +36,14 @@ function apply() {
 	if (s.v) player.loadVideoById(s.v, s.t); else player.stopVideo();
 }
 
-function onYouTubeIframeAPIReady() {
+// Browsers only allow sound after a click, so the game clicks once when the title says "click"
+let apiReady = false, clicked = false;
+function onYouTubeIframeAPIReady() { apiReady = true; document.title = "click"; start(); }
+addEventListener("mousedown", () => { clicked = true; start(); });
+
+function start() {
+	if (!apiReady || !clicked || player) return;
+	document.title = "starting";
 	player = new YT.Player("player", {
 		width: "100%", height: "100%",
 		playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 },
